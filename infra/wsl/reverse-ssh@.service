@@ -1,0 +1,14 @@
+[Unit]
+Description=Reverse SSH lab via %i
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/lab-tunnel %i
+Restart=always
+RestartSec=15
+RestartPreventExitStatus=64
+TimeoutStopSec=10
+
+[Install]
+WantedBy=default.target

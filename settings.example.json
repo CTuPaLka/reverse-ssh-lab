@@ -1,0 +1,10 @@
+{
+  "mac_vpn": "",
+  "windows_vpn": "",
+  "mac_lan": "",
+  "mac_user": "",
+  "linux_user": "",
+  "mac_ssh": null,
+  "linux_ssh": null,
+  "local_entry": null
+}

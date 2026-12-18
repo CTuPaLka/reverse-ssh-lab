@@ -1,0 +1,19 @@
+name: Infrastructure checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -B -m unittest -v
+      - run: bash -n infra/wsl/lab-tunnel && bash -n infra/macos/setup-vpn.sh
+      - shell: pwsh
+        run: |
+          $null = [scriptblock]::Create((Get-Content -Raw infra/windows/Setup-Vpn.ps1))
+      - run: sudo apt-get update -qq && sudo apt-get install -y openssh-server
+      - run: bash tests/roundtrip.sh

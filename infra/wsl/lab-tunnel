@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+set -eu
+case "${1:-}" in
+  overlay)
+    cli='/mnt/c/Program Files/Tailscale/tailscale.exe'
+    # A user systemd instance may not inherit the interactive WSL socket.
+    found=false
+    for socket in "${WSL_INTEROP:-}" /run/WSL/*_interop; do
+      [[ -S "$socket" ]] || continue
+      export WSL_INTEROP="$socket"
+      if timeout 6 "$cli" ip -4 >/dev/null 2>&1; then
+        found=true
+        break
+      fi
+    done
+    if [[ "$found" != true ]]; then
+      echo 'Windows Tailscale unavailable via WSL interop' >&2
+      exit 1
+    fi
+    ;;
+  lan) : ;;
+  *) exit 64 ;;
+esac
+exec /usr/bin/ssh -F "$HOME/.ssh/lab.conf" -NT "lab-$1"

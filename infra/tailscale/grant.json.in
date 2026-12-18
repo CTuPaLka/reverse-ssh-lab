@@ -1,0 +1,5 @@
+{
+  "grants": [
+    {"src": ["$windows_vpn"], "dst": ["$mac_vpn"], "ip": ["tcp:$mac_ssh"]}
+  ]
+}
