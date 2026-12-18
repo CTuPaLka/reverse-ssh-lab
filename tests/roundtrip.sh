@@ -2,7 +2,7 @@
 # Disposable Linux CI runner only. Both servers listen on loopback.
 set -euo pipefail
 [[ "${GITHUB_ACTIONS:-}" == true && "$RUNNER_OS" == Linux ]] || exit 64
-tmp=$(mktemp -d)
+tmp=$(mktemp -d "$HOME/ssh-lab.XXXXXXXX")
 pids=()
 cleanup() {
   for pid in "${pids[@]}"; do kill "$pid" 2>/dev/null || true; done
