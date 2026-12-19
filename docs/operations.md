@@ -26,6 +26,10 @@ ssh -F generated/macos/ssh.conf -NT -o ExitOnForwardFailure=yes \
 
 Откройте локальный адрес в браузере и проверьте содержимое приложения. Завершите через Ctrl+C. Служба продолжит работу.
 
+## Выбор режима
+
+При первом развёртывании используется reverse-ssh@auto. Чтобы понять, какой путь выбран, посмотрите `journalctl --user -u reverse-ssh@auto -n 30`. При переходе с установленной вручную версии сохраните копию старых файлов. Из локального терминала WSL остановите и отключите прежний экземпляр, обновите lab-tunnel через `install -m755 infra/wsl/lab-tunnel ~/.local/bin/lab-tunnel`, затем выполните `systemctl --user enable --now reverse-ssh@auto`. Не запускайте два экземпляра на один порт. Если используете auto, ручные шаги ниже пропустите.
+
 ## Резервная LAN вручную
 
 Только в доверенной общей сети и при наличии доступа к терминалу WSL. Заполните mac_lan актуальным адресом Mac, повторите генерацию и установку lab.conf. Проверьте свободный local_entry. Два профиля не могут одновременно занять один слушатель. Если основной туннель остаётся единственным способом управления, не останавливайте его удалённо.
@@ -55,12 +59,12 @@ systemctl --user start reverse-ssh@overlay
 
 ## Откат
 
-1. Убедитесь, что есть другой способ доступа. На Mac закройте тестовые подключения и верните прежний SSH Config File редактора.
+1. Убедитесь, что есть другой способ доступа. Если установили LaunchAgent, выполните на Mac `bash infra/macos/login.sh remove`. Это убирает автозапуск, оставляя текущее подключение активным. На Mac закройте тестовые подключения и верните прежний SSH Config File редактора.
 2. В WSL отключите только установленные экземпляры и проверьте, что они остановлены.
 
 ```bash
-systemctl --user disable --now reverse-ssh@overlay reverse-ssh@lan
-systemctl --user is-active reverse-ssh@overlay reverse-ssh@lan
+systemctl --user disable --now reverse-ssh@auto reverse-ssh@overlay reverse-ssh@lan
+systemctl --user is-active reverse-ssh@auto reverse-ssh@overlay reverse-ssh@lan
 ```
 
 3. Уберите созданные для стенда lab.conf, lab-tunnel и reverse-ssh@.service. Выполните `systemctl --user daemon-reload`. Отмените отдельно созданную задачу Windows. Верните linger к прежнему значению, если его не используют другие службы.
