@@ -47,7 +47,16 @@ for attempt in {1..10}; do
   ssh -F "$tmp/wsl.cfg" "${args[@]}" -o HostName=127.0.0.1 -o ProxyCommand=none -o ClearAllForwardings=yes lab-overlay true && break
   sleep 1
 done
-ssh -F "$tmp/wsl.cfg" "${args[@]}" -o HostName=127.0.0.1 -o ProxyCommand=none -NT lab-overlay &
+# Exercise the installed auto launcher against loopback with isolated test keys.
+mkdir -m 700 "$tmp/.ssh"
+{
+  echo 'Host lab-lan'
+  echo '    HostName 127.0.0.1'
+  echo "    IdentityFile $tmp/client"
+  echo "    UserKnownHostsFile $tmp/known"
+  sed '/ProxyCommand false/d' "$tmp/wsl.cfg"
+} > "$tmp/.ssh/lab.conf"
+HOME="$tmp" bash infra/wsl/lab-tunnel auto &
 pids+=("$!")
 for attempt in {1..10}; do
   if [[ $(ssh -F "$tmp/macos.cfg" "${args[@]}" lab-linux 'echo tunnel-ok') == tunnel-ok ]]; then

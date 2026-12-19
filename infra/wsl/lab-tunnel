@@ -1,24 +1,47 @@
 #!/usr/bin/env bash
 set -eu
-case "${1:-}" in
-  overlay)
-    cli='/mnt/c/Program Files/Tailscale/tailscale.exe'
-    # A user systemd instance may not inherit the interactive WSL socket.
-    found=false
-    for socket in "${WSL_INTEROP:-}" /run/WSL/*_interop; do
-      [[ -S "$socket" ]] || continue
-      export WSL_INTEROP="$socket"
-      if timeout 6 "$cli" ip -4 >/dev/null 2>&1; then
-        found=true
-        break
-      fi
-    done
-    if [[ "$found" != true ]]; then
-      echo 'Windows Tailscale unavailable via WSL interop' >&2
-      exit 1
+export LC_ALL=C
+config="$HOME/.ssh/lab.conf"
+[[ -r "$config" ]] || { echo "Missing lab.conf" >&2; exit 64; }
+
+overlay() {
+  cli='/mnt/c/Program Files/Tailscale/tailscale.exe'
+  # A systemd user unit may not inherit the interactive WSL socket.
+  for socket in "${WSL_INTEROP:-}" /run/WSL/*_interop; do
+    [[ -S "$socket" ]] || continue
+    export WSL_INTEROP="$socket"
+    if timeout 6 "$cli" ip -4 >/dev/null 2>&1; then
+      echo 'Route: Windows Tailscale' >&2
+      exec /usr/bin/ssh -F "$config" -NT lab-overlay
     fi
-    ;;
-  lan) : ;;
+  done
+  echo 'Windows Tailscale unavailable via WSL interop' >&2
+  exit 1
+}
+
+case "${1:-}" in
+  overlay) overlay ;;
+  lan) exec /usr/bin/ssh -F "$config" -NT lab-lan ;;
+  auto)
+    # A missing LAN address is rendered as ProxyCommand false.
+    if grep -Eq '^[[:space:]]+ProxyCommand false$' "$config"; then
+      overlay
+    fi
+    echo 'Route: LAN' >&2
+    # Use the actual tunnel for the probe. No extra login or shell required.
+    err=$(mktemp)
+    trap 'rm -f -- "$err"' EXIT
+    rc=0
+    /usr/bin/ssh -F "$config" -o ConnectTimeout=3 -NT lab-lan 2>"$err" || rc=$?
+    cat "$err" >&2
+    if grep -Eq 'Host key verification failed|REMOTE HOST IDENTIFICATION HAS CHANGED|Permission denied|remote port forwarding failed' "$err"; then
+      exit 64
+    fi
+    if [[ $rc == 255 ]] && grep -Eq '^ssh: connect to host .*: (Connection timed out|Connection refused|No route to host|Network is unreachable|Host is down)' "$err"; then
+      rm -f -- "$err"
+      overlay
+    fi
+    # A previously established session ended. systemd starts a fresh selection.
+    exit "$rc" ;;
   *) exit 64 ;;
 esac
-exec /usr/bin/ssh -F "$HOME/.ssh/lab.conf" -NT "lab-$1"
